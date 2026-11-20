@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import {
   AllocatePayment,
+  AuditPayment,
   PaymentRepository,
 } from '../../domain/ports/payment-repository.js';
 import { PrismaService } from '../../../shared/infrastructure/persistence/prisma/prisma.service.js';
 import type { NewPayment, Payment } from '../../domain/models/payment.js';
 import type { InvoiceStatus } from '../../domain/models/invoice.js';
 import { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaAuditTrail } from '../../../audit/infrastructure/persistence/prisma-audit-trail.js';
 
 type InvoiceAllocate = {
   status: InvoiceStatus;
@@ -17,7 +19,10 @@ type InvoiceAllocate = {
 
 @Injectable()
 export class PrismaPaymentRepository extends PaymentRepository {
-  constructor(private readonly prismaService: PrismaService) {
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly prismaAuditTrail: PrismaAuditTrail,
+  ) {
     super();
   }
 
@@ -25,6 +30,7 @@ export class PrismaPaymentRepository extends PaymentRepository {
     invoiceId: string,
     payment: NewPayment,
     allocate: AllocatePayment,
+    audit: AuditPayment,
   ): Promise<Payment | null> {
     return await this.prismaService.$transaction(
       async (tx): Promise<Payment | null> => {
@@ -66,12 +72,16 @@ export class PrismaPaymentRepository extends PaymentRepository {
           },
         });
 
-        return {
+        const paymentCreated: Payment = {
           ...created,
           amount: created.amount.toFixed(2),
           appliedAmount: created.appliedAmount.toFixed(2),
           creditAmount: created.creditAmount.toFixed(2),
         };
+
+        await this.prismaAuditTrail.append(tx, audit(paymentCreated));
+
+        return paymentCreated;
       },
     );
   }
