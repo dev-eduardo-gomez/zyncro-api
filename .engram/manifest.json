@@ -72,6 +72,22 @@
       "sessions": 5,
       "memories": 5,
       "prompts": 0
+    },
+    {
+      "id": "1fd1bc12",
+      "created_by": "ofima",
+      "created_at": "2026-11-13T08:15:52.9529181Z",
+      "sessions": 7,
+      "memories": 24,
+      "prompts": 0
+    },
+    {
+      "id": "4e29db3a",
+      "created_by": "ofima",
+      "created_at": "2026-11-19T05:15:35.1959205Z",
+      "sessions": 4,
+      "memories": 7,
+      "prompts": 0
     }
   ]
 }
