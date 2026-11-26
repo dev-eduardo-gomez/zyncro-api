@@ -27,6 +27,25 @@ export interface AuditEvent extends AuditEventContent {
   readonly hash: string;
 }
 
+export interface AuditEventFilter {
+  readonly module?: string;
+  readonly actorId?: string;
+  readonly action?: string;
+  readonly occurredFrom?: Date;
+  readonly occurredTo?: Date;
+}
+
+export interface AuditEventPageRequest {
+  readonly filter: AuditEventFilter;
+  readonly afterSequence: number | null;
+  readonly limit: number;
+}
+
+export interface AuditEventPage {
+  readonly items: AuditEvent[];
+  readonly nextSequence: number | null;
+}
+
 export type AuditChainBreakReason = 'HASH_MISMATCH' | 'PREV_HASH_MISMATCH';
 
 export interface AuditChainBreak {
