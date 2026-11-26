@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/shared/infrastructure/persistence/prisma/prisma.service.js';
 import { PrismaAuditTrail } from '../../src/audit/infrastructure/persistence/prisma-audit-trail.js';
 import { Clock } from '../../src/shared/domain/ports/clock.js';
@@ -39,8 +40,11 @@ describe('PrismaAuditTrail', () => {
     details: { invoiceId: randomUUID(), amount },
   });
 
-  const lastStoredHash = async (): Promise<string> => {
-    const last = await prisma.auditEvent.findFirst({
+  const lastStoredHash = async (
+    tx: Prisma.TransactionClient,
+  ): Promise<string> => {
+    await tx.$executeRaw`LOCK TABLE audit_events IN EXCLUSIVE MODE`;
+    const last = await tx.auditEvent.findFirst({
       orderBy: { sequence: 'desc' },
     });
     return last === null ? GENESIS_HASH : last.hash;
@@ -76,11 +80,11 @@ describe('PrismaAuditTrail', () => {
 
   it('links the new event to the last stored hash and seals it (R2)', async () => {
     const event = paymentCreated('100.00');
-    const previousHash = await lastStoredHash();
-
-    const stored = await prisma.$transaction((tx) =>
-      auditTrail.append(tx, event),
-    );
+    const { previousHash, stored } = await prisma.$transaction(async (tx) => {
+      const previousHash = await lastStoredHash(tx);
+      const stored = await auditTrail.append(tx, event);
+      return { previousHash, stored };
+    });
 
     expect(stored).toEqual({
       ...event,
