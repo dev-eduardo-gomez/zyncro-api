@@ -20,7 +20,9 @@ export class InvoiceLineItemDto {
   quantity: number;
 
   @IsString()
-  @Matches(MONEY, { message: 'unitPrice must be a decimal string like 1000.00' })
+  @Matches(MONEY, {
+    message: 'unitPrice must be a decimal string like 1000.00',
+  })
   unitPrice: string;
 
   @IsNumber({ maxDecimalPlaces: 4 })
