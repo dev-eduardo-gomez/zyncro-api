@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ObserveCredentials } from './shared/infrastructure/observability/observe.config.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
+import { AuditModule } from './audit/audit.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -16,6 +17,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     CustomersModule,
     InvoicesModule,
+    AuditModule,
   ],
 })
 export class AppModule {

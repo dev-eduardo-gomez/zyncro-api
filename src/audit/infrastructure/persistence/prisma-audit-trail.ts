@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { Clock } from '../../../shared/domain/ports/clock.js';
 import {
-  type AuditDetails,
   type AuditEventContent,
   GENESIS_HASH,
   type AuditEvent,
@@ -10,6 +9,7 @@ import {
 } from '../../domain/models/audit-event.js';
 import { randomUUID } from 'node:crypto';
 import { hashAuditEvent } from '../../domain/services/hash-audit-event.js';
+import { toAuditEvent } from './audit-event-row.js';
 
 @Injectable()
 export class PrismaAuditTrail {
@@ -44,18 +44,6 @@ export class PrismaAuditTrail {
       },
     });
 
-    return {
-      sequence: Number(created.sequence),
-      id: created.id,
-      occurredAt: created.occurredAt,
-      actorId: created.actorId,
-      module: created.module,
-      action: created.action,
-      resourceType: created.resourceType,
-      resourceId: created.resourceId,
-      details: created.details as AuditDetails,
-      prevHash: created.prevHash,
-      hash: created.hash,
-    };
+    return toAuditEvent(created);
   }
 }
