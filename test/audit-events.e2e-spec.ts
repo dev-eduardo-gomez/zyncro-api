@@ -200,6 +200,16 @@ describe('Audit events listing (e2e)', () => {
       ['occurredFrom', { occurredFrom: '2999-01-01T00:00:00.000Z' }, none],
       ['occurredTo', { occurredTo: '2000-01-01T00:00:00.000Z' }, none],
       [
+        'an occurredFrom with a +hh:mm offset',
+        { occurredFrom: '2000-01-01T02:00:00+02:00' },
+        all,
+      ],
+      [
+        'an occurredTo without milliseconds',
+        { occurredTo: '2999-01-01T00:00:00Z' },
+        all,
+      ],
+      [
         'a closed occurredAt range',
         {
           occurredFrom: '2000-01-01T00:00:00.000Z',
