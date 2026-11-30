@@ -26,9 +26,7 @@ export class AppModule {
 
     return {
       module: AppModule,
-      imports: [
-        ObserveModule.forRoot({ ...observe, serviceId: 'zyncro-api' }),
-      ],
+      imports: [ObserveModule.forRoot({ ...observe, serviceId: 'zyncro-api' })],
     };
   }
 }
