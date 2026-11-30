@@ -11,9 +11,10 @@ import { ListInvoicePaymentsUseCase } from './application/list-invoice-payments.
 import { ListInvoicesUseCase } from './application/list-invoices.use-case.js';
 import { PaymentRepository } from './domain/ports/payment-repository.js';
 import { PrismaPaymentRepository } from './infrastructure/persistence/prisma-payment-repository.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
-  imports: [ClockModule, CustomersModule],
+  imports: [ClockModule, CustomersModule, AuditModule],
   controllers: [InvoicesController],
   providers: [
     CreateInvoiceUseCase,

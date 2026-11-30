@@ -17,6 +17,8 @@ import { CreatePaymentDto } from './create-payment.dto.js';
 import { ListInvoicesUseCase } from '../../application/list-invoices.use-case.js';
 import { ListInvoicesQueryDto } from './list-invoices-query.dto.js';
 import { decodeInvoiceCursor, encodeInvoiceCursor } from './invoice-cursor.js';
+import { CurrentUser } from '../../../auth/infrastructure/http/current-user.decorator.js';
+import type { AuthenticatedUser } from '../../../auth/domain/models/authenticated-user.js';
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -41,11 +43,16 @@ export class InvoicesController {
   registerPayment(
     @Param('id') id: string,
     @Body() createPaymentDto: CreatePaymentDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.registerPaymentUseCase.execute(id, {
-      ...createPaymentDto,
-      proofUrl: createPaymentDto.proofUrl ?? null,
-    });
+    return this.registerPaymentUseCase.execute(
+      id,
+      {
+        ...createPaymentDto,
+        proofUrl: createPaymentDto.proofUrl ?? null,
+      },
+      user.id,
+    );
   }
 
   @Get()
