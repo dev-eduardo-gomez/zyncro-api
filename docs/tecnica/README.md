@@ -16,7 +16,7 @@ Describe cómo está construida la API **hoy**: qué hay implementado, dónde vi
 | Pagos: registro, sobrepago a crédito, listado | ✅ | #5 T3 |
 | Listado de facturas con filtros y cursor | ✅ | #5 T4 |
 | Recordatorios, `OVERDUE` automático | ⏳ | #8 |
-| Bitácora de auditoría | ⏳ | #22 |
+| Bitácora de auditoría: pagos auditados, listado y verificación de la cadena | ✅ | #22 |
 
 ## Índice
 
@@ -28,6 +28,7 @@ Describe cómo está construida la API **hoy**: qué hay implementado, dónde vi
 | [04 · Persistencia](04-persistencia.md) | El modelo de datos, las migraciones y la transacción de pagos |
 | [05 · Testing y calidad](05-testing-y-calidad.md) | Qué tipo de test va dónde y cómo se valida el contrato |
 | [06 · Convenciones y flujo](06-convenciones-y-flujo.md) | Reglas de código, flujo API-first, ramas, commits y PRs |
+| [07 · Bitácora de auditoría](07-bitacora-de-auditoria.md) | Cómo se encadenan los eventos, cómo se escriben en la transacción de la acción, cómo se verifica la cadena y qué no detecta |
 
 ## Ruta rápida para quien llega nuevo
 
@@ -46,4 +47,6 @@ Describe cómo está construida la API **hoy**: qué hay implementado, dónde vi
 | **`creditBalance`** | Crédito a favor acumulado de un cliente por sobrepagos |
 | **Estado derivado** | `PARTIAL` o `DUE_SOON`: se calcula al leer y no se guarda |
 | **Puerto / adaptador** | Clase abstracta en el dominio y su implementación en infraestructura (por ejemplo, `InvoiceRepository` → `PrismaInvoiceRepository`) |
+| **Cadena de hashes** | Cada evento de la bitácora guarda el hash del anterior (`prevHash`); alterar uno rompe la verificación |
+| **Génesis** | El `prevHash` del primer evento de la bitácora: 64 ceros |
 | **ODD** | Organic Driven Development: el flujo de trabajo con log en `odd/tasks/` |

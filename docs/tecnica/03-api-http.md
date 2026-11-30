@@ -17,6 +17,10 @@ El contrato `contracts/openapi.yaml` (OpenAPI 3.1) es la fuente de verdad: **una
 | GET | `/invoices/{invoiceId}` | Obtiene una factura | 200 | 404 |
 | POST | `/invoices/{invoiceId}/payments` | Registra un pago | 201 | 404, 409 factura cancelada |
 | GET | `/invoices/{invoiceId}/payments` | Lista pagos, del más antiguo al más reciente | 200 | 404 |
+| GET | `/audit-events` | Lista la bitácora con filtros y cursor (`CHECKER`, `ADMIN`) | 200 | 400, 403 |
+| GET | `/audit-events/verification` | Verifica la cadena de la bitácora (`CHECKER`, `ADMIN`) | 200 | 403 |
+
+Los dos endpoints de la bitácora se explican en [07 · Bitácora de auditoría](07-bitacora-de-auditoria.md).
 
 Todas las rutas responden además **400** cuando la validación falla y **401** sin token o con un token inválido, salvo `/auth/login`, que es pública.
 
@@ -57,7 +61,7 @@ GET /<cualquier ruta>  Authorization: Bearer <token>
 | Contraseñas | `auth/infrastructure/security/argon2-password-hasher.ts` | argon2id, `memoryCost 65536`, `timeCost 3`, `parallelism 1` |
 | Credenciales inválidas | `auth/application/login.use-case.ts` | Correo inexistente y contraseña incorrecta dan el **mismo** 401, para no revelar qué correos existen |
 
-Hoy ningún endpoint de clientes ni de facturas restringe por rol: cualquier usuario autenticado puede usarlos.
+Hoy ningún endpoint de clientes ni de facturas restringe por rol: cualquier usuario autenticado puede usarlos. La bitácora sí: `@Roles(Role.ADMIN, Role.CHECKER)` va en la **clase** `AuditEventsController`, así que toda ruta nueva de ese controller nace restringida. `RolesGuard` lee los roles con `getAllAndOverride([handler, class])`, de modo que un `@Roles` en el método reemplaza al de la clase.
 
 ## Validación de entrada
 

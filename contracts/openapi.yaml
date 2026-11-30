@@ -35,6 +35,11 @@ tags:
     description: Internal invoices (no fiscal stamping; see #35 for that, deferred).
   - name: Payments
     description: Payments registered against an invoice.
+  - name: Audit
+    description: |
+      Append-only, hash-chained audit log. Events are written by the audited
+      action inside its own transaction; the API only reads them. No route
+      edits or deletes an event.
 
 paths:
   /auth/login:
@@ -433,6 +438,115 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /audit-events:
+    get:
+      tags: [Audit]
+      operationId: listAuditEvents
+      summary: List audit events with combinable filters
+      description: >-
+        Restricted to CHECKER and ADMIN. Newest first (sequence descending).
+        Every filter is optional and they combine with AND; the date range
+        includes both ends.
+      parameters:
+        - name: module
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            examples: [invoices]
+        - name: actorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            examples: [payment.created]
+        - name: occurredFrom
+          in: query
+          description: Earliest `occurredAt`, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: occurredTo
+          in: query
+          description: Latest `occurredAt`, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous page's `nextCursor`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: A page of audit events, stable under concurrent appends.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /audit-events/verification:
+    get:
+      tags: [Audit]
+      operationId: verifyAuditChain
+      summary: Verify the audit chain and report the first broken event
+      description: |
+        Restricted to CHECKER and ADMIN. Walks the chain from the genesis
+        event in sequence order, recomputing every hash. A broken chain is a
+        finding, not a request error, so it still answers 200 with
+        `valid: false`.
+
+        Known limits: deleting events from the tail of the chain, or
+        rewriting every event from the altered one onward with fresh hashes,
+        is not detected.
+      responses:
+        '200':
+          description: The verification report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditChainVerification'
+              examples:
+                intact:
+                  value:
+                    valid: true
+                    checkedEvents: 128
+                    firstBrokenEvent: null
+                tampered:
+                  value:
+                    valid: false
+                    checkedEvents: 42
+                    firstBrokenEvent:
+                      sequence: 42
+                      id: 3b241101-e2bb-4255-8caf-4136c566a962
+                      reason: HASH_MISMATCH
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -780,6 +894,109 @@ components:
           type: string
           format: date-time
 
+    Sha256Hex:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: SHA-256 digest as 64 lowercase hex characters.
+
+    AuditEvent:
+      type: object
+      required: [sequence, id, occurredAt, actorId, module, action, resourceType, resourceId, details, prevHash, hash]
+      additionalProperties: false
+      properties:
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Position in the chain, assigned by the database. Not part of the hashed content.
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        actorId:
+          type: string
+          format: uuid
+          description: User who performed the audited action.
+        module:
+          type: string
+          examples: [invoices]
+        action:
+          type: string
+          examples: [payment.created]
+        resourceType:
+          type: string
+          examples: [Payment]
+        resourceId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: Action-specific snapshot. Money values are decimal strings with two decimals.
+          examples:
+            - invoiceId: 8f14e45f-ceea-467f-a0e6-1b3c4d5e6f70
+              amount: '1160.00'
+              appliedAmount: '1160.00'
+              creditAmount: '0.00'
+        prevHash:
+          $ref: '#/components/schemas/Sha256Hex'
+          description: Hash of the previous event; 64 zeros for the genesis event.
+        hash:
+          $ref: '#/components/schemas/Sha256Hex'
+          description: SHA-256 of `prevHash` followed by the event's canonical text (every field except `hash` and `sequence`).
+
+    AuditEventPage:
+      type: object
+      required: [items, nextCursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        nextCursor:
+          type: [string, 'null']
+          description: Opaque; pass back as `cursor` for the next page. `null` on the last page.
+
+    AuditChainBreakReason:
+      type: string
+      enum: [HASH_MISMATCH, PREV_HASH_MISMATCH]
+      description: |
+        HASH_MISMATCH: the stored `hash` does not match the event's recomputed
+        hash, so its content was altered. PREV_HASH_MISMATCH: the event's
+        `prevHash` does not match the previous event's `hash`, so an event
+        before it was removed or the chain was reordered.
+
+    AuditChainVerification:
+      type: object
+      required: [valid, checkedEvents, firstBrokenEvent]
+      additionalProperties: false
+      properties:
+        valid:
+          type: boolean
+        checkedEvents:
+          type: integer
+          minimum: 0
+          description: Events walked, including the broken one when there is one.
+        firstBrokenEvent:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [sequence, id, reason]
+              additionalProperties: false
+              properties:
+                sequence:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                id:
+                  type: string
+                  format: uuid
+                reason:
+                  $ref: '#/components/schemas/AuditChainBreakReason'
+          description: '`null` when `valid` is true.'
+
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details plus the `instance` and `timestamp` extensions.
@@ -862,6 +1079,20 @@ components:
             detail: Unauthorized
             instance: /auth/me
             timestamp: '2026-10-28T18:00:00.000Z'
+
+    Forbidden:
+      description: The token is valid but its role is not allowed on this route.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Forbidden resource
+            instance: /audit-events
+            timestamp: '2026-11-14T18:00:00.000Z'
 
     NotFound:
       description: No resource exists at this id.
