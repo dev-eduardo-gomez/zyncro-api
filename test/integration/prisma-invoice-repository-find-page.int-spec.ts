@@ -267,7 +267,9 @@ describe('PrismaInvoiceRepository.findPage', () => {
       const expected = await issue(customerId, match);
       await markPaid(expected);
       await issue(customerId, match);
-      await markPaid(await issue(customerId, { ...match, dueDate: '2026-11-01' }));
+      await markPaid(
+        await issue(customerId, { ...match, dueDate: '2026-11-01' }),
+      );
       await markPaid(await issue(customerId, { ...match, total: '5000.00' }));
       await markPaid(await issue(otherCustomerId, match));
 
