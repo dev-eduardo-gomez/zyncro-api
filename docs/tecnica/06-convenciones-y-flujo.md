@@ -15,6 +15,7 @@ Cómo se escribe, se prueba y se entrega el código en este repositorio.
 | **Inyección por clase abstracta** | Los puertos son `abstract class`, así sirven de token de inyección: `{ provide: InvoiceRepository, useClass: PrismaInvoiceRepository }`. |
 | **Una lectura del reloj por operación** | Los casos de uso llaman a `clock.now()` una sola vez al inicio de `execute`. |
 | **Rutas de un recurso hijo bajo su padre** | Los pagos viven en `InvoicesController` como `:id/payments`. |
+| **Fin de línea LF** | `.gitattributes` (`* text=auto eol=lf`) fija LF en el repositorio y en cada copia de trabajo, igual que Prettier. Así `core.autocrlf=true` en Windows ya no marca como modificados los archivos que Prettier formatea. Los `.png` y `.gz` son binarios. |
 
 ## API primero
 

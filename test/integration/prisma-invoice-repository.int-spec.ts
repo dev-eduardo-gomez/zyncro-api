@@ -79,7 +79,9 @@ describe('PrismaInvoiceRepository', () => {
         updatedAt: expect.any(Date),
       });
       expect(
-        await prisma.invoiceLineItem.count({ where: { invoiceId: invoice.id } }),
+        await prisma.invoiceLineItem.count({
+          where: { invoiceId: invoice.id },
+        }),
       ).toBe(2);
     });
 

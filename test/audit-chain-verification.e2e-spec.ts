@@ -52,7 +52,10 @@ describe('Audit chain verification (e2e)', () => {
     } finally {
       await prisma.auditEvent.update({
         where: { id: audited.id },
-        data: { prevHash: audited.prevHash, details: audited.details as object },
+        data: {
+          prevHash: audited.prevHash,
+          details: audited.details as object,
+        },
       });
     }
   };
@@ -126,12 +129,15 @@ describe('Audit chain verification (e2e)', () => {
     expect(response.body.checkedEvents).toBeGreaterThanOrEqual(storedBefore);
   });
 
-  it.each([Role.CHECKER, Role.ADMIN])('lets %s verify the chain', async (role) => {
-    const response = await verify(role);
+  it.each([Role.CHECKER, Role.ADMIN])(
+    'lets %s verify the chain',
+    async (role) => {
+      const response = await verify(role);
 
-    assertMatchesContract('get', PATH, response);
-    expect(response.status).toBe(200);
-  });
+      assertMatchesContract('get', PATH, response);
+      expect(response.status).toBe(200);
+    },
+  );
 
   it('rejects a MAKER with 403', async () => {
     const response = await verify(Role.MAKER);
