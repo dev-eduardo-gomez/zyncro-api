@@ -105,3 +105,28 @@ model User {
 
     @@map("users")
 }
+
+// Append-only, hash-chained audit log (#22). No code path updates or deletes a row.
+model AuditEvent {
+    // Chain position, assigned by the database. Not part of the hashed content.
+    sequence BigInt @id @default(autoincrement())
+    // id and occurredAt are part of the hash, so the application sets them before hashing.
+    id String @unique @db.Uuid
+    occurredAt DateTime @map("occurred_at")
+    // No relation to users: the log must outlive any change to the actor's row.
+    actorId String @map("actor_id") @db.Uuid
+    module String @db.VarChar(50)
+    action String @db.VarChar(100)
+    resourceType String @map("resource_type") @db.VarChar(50)
+    resourceId String @map("resource_id") @db.VarChar(100)
+    details Json @db.JsonB
+    // UNIQUE is the safety net behind the EXCLUSIVE lock: two events can never share a parent (S6).
+    prevHash String @unique @map("prev_hash") @db.Char(64)
+    hash String @unique @db.Char(64)
+
+    // GET /audit-events lists newest first and filters by actor, module and action.
+    @@index([actorId, sequence(sort: Desc)])
+    @@index([module, action, sequence(sort: Desc)])
+    @@index([occurredAt])
+    @@map("audit_events")
+}

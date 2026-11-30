@@ -20,6 +20,7 @@ describe('Payments (e2e)', () => {
   let prisma: PrismaClient;
   let token: string;
   let sequence = 0;
+  const actorId = randomUUID();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -30,7 +31,7 @@ describe('Payments (e2e)', () => {
 
     const issuer = app.get(AccessTokenIssuer);
     token = issuer.issue({
-      sub: randomUUID(),
+      sub: actorId,
       email: 'user@zyncro.test',
       role: Role.MAKER,
     }).accessToken;
@@ -52,10 +53,9 @@ describe('Payments (e2e)', () => {
   });
 
   const authed = (method: 'get' | 'post', path: string) =>
-    request(app.getHttpServer())[method](path).set(
-      'Authorization',
-      `Bearer ${token}`,
-    );
+    request(app.getHttpServer())
+      [method](path)
+      .set('Authorization', `Bearer ${token}`);
 
   const createInvoice = async () => {
     sequence += 1;
@@ -86,6 +86,28 @@ describe('Payments (e2e)', () => {
 
   const pay = (invoiceId: string, body: object) =>
     authed('post', `/invoices/${invoiceId}/payments`).send(body);
+
+  const auditEventsOf = (invoiceId: string) =>
+    prisma.auditEvent.findMany({
+      where: { details: { path: ['invoiceId'], equals: invoiceId } },
+    });
+
+  it('records who registered the payment in the audit trail (S1, S4)', async () => {
+    const { invoiceId } = await createInvoice();
+
+    const response = await pay(invoiceId, { amount: '400.00' });
+
+    expect(response.status).toBe(201);
+    const events = await auditEventsOf(invoiceId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      actorId,
+      module: 'invoices',
+      action: 'payment.created',
+      resourceType: 'Payment',
+      resourceId: response.body.id,
+    });
+  });
 
   it('registers a partial payment and leaves the invoice PARTIAL', async () => {
     const { invoiceId } = await createInvoice();
@@ -177,6 +199,7 @@ describe('Payments (e2e)', () => {
       'https://github.com/dev-eduardo-gomez/zyncro-api/blob/main/docs/errors.md#invoice-cancelled',
     );
     expect(await prisma.payment.count({ where: { invoiceId } })).toBe(0);
+    expect(await auditEventsOf(invoiceId)).toEqual([]);
   });
 
   it('answers 404 when paying an unknown invoice', async () => {
