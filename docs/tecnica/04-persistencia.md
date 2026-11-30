@@ -33,8 +33,9 @@ npx prisma migrate status                # migraciones aplicadas vs. archivos
 | `invoices` | `Invoice` | `folio` único con secuencia; `balance`, `total`, `subtotal`, `tax` en `DECIMAL(15,2)`; `due_date DATE` |
 | `invoice_line_items` | `InvoiceLineItem` | `@@unique(invoice_id, position)`; `ON DELETE CASCADE` |
 | `payments` | `Payment` | `amount`, `applied_amount`, `credit_amount`; índice `(invoice_id, created_at)` |
+| `audit_events` | `AuditEvent` | PK `sequence BIGSERIAL`; `id`, `prev_hash` y `hash` únicos; `details JSONB`; sin relación con `users`. Ver [07 · Bitácora](07-bitacora-de-auditoria.md) |
 
-Todas las claves primarias son UUID (`@default(uuid()) @db.Uuid`). Las columnas usan snake_case (`@map`) y los modelos usan camelCase.
+Todas las claves primarias son UUID (`@default(uuid()) @db.Uuid`), salvo `audit_events`, cuya clave es la posición en la cadena. Las columnas usan snake_case (`@map`) y los modelos usan camelCase.
 
 ## Decisiones de diseño
 
@@ -69,7 +70,8 @@ BEGIN (prisma.$transaction interactiva)
   INSERT payments (...)
   UPDATE invoices SET balance, status
   UPDATE customers SET credit_balance = credit_balance + creditAmount
-COMMIT  (si allocate lanza un error, se hace ROLLBACK y no se escribe nada)
+  PrismaAuditTrail.append(tx, payment.created)   ← LOCK TABLE audit_events + INSERT
+COMMIT  (si allocate o append lanzan un error, se hace ROLLBACK y no se escribe nada)
 ```
 
 - El bloqueo es la **única** consulta en SQL crudo (`$queryRaw`). Regresa un **arreglo** de filas crudas con nombres en snake_case y dinero como `Decimal`; el genérico de `$queryRaw<T>` no convierte nada, solo le dice a TypeScript qué tipo esperar.
@@ -90,3 +92,4 @@ Se atrapa solo el código esperado y se relanza todo lo demás.
 - Un `:id` que no es UUID llega al `$queryRaw` de pagos y Postgres lo rechaza con un error (500).
 - El orden de pagos por `createdAt` no tiene desempate (dos pagos en el mismo instante).
 - El bloqueo del cliente se toma aunque el pago no genere crédito.
+- El bloqueo `EXCLUSIVE` de `audit_events` serializa todos los pagos, y su espera cuenta contra el timeout por defecto de la transacción interactiva (no hay `timeout`/`maxWait` explícitos).
