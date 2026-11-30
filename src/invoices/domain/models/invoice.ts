@@ -1,9 +1,5 @@
 export type InvoiceStatus =
-  | 'PENDING'
-  | 'PAID'
-  | 'OVERDUE'
-  | 'CANCELLED'
-  | 'DISPUTED';
+  'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'DISPUTED';
 
 export type InvoiceDerivedStatus = 'PARTIAL' | 'DUE_SOON' | null;
 
