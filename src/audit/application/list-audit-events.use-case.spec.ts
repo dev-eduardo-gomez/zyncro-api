@@ -17,6 +17,10 @@ class FakeAuditEventRepository extends AuditEventRepository {
     this.received = request;
     return Promise.resolve(this.page);
   }
+
+  findChainBatch(): Promise<AuditEvent[]> {
+    throw new Error('Not used by ListAuditEventsUseCase');
+  }
 }
 
 const event = (sequence: number): AuditEvent => ({

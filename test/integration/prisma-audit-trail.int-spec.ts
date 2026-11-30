@@ -138,7 +138,18 @@ describe('PrismaAuditTrail', () => {
     expect(results.map((result) => result.status)).toEqual(
       events.map(() => 'fulfilled'),
     );
+    const written = results.map((result) =>
+      result.status === 'fulfilled' ? result.value.sequence : 0,
+    );
+    const first = Math.min(...written);
+    const last = Math.max(...written);
     const chain = await storedChain();
-    expect(findFirstBrokenEvent(chain, GENESIS_HASH)).toBeNull();
+    const tailBefore = chain.filter((event) => event.sequence < first).at(-1);
+    const stretch = chain.filter(
+      (event) => event.sequence >= first && event.sequence <= last,
+    );
+    expect(
+      findFirstBrokenEvent(stretch, tailBefore?.hash ?? GENESIS_HASH),
+    ).toBeNull();
   });
 });

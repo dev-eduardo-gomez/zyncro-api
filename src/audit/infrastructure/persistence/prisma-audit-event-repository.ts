@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AuditEvent,
   AuditEventPage,
   AuditEventPageRequest,
 } from '../../domain/models/audit-event.js';
@@ -42,5 +43,22 @@ export class PrismaAuditEventRepository extends AuditEventRepository {
         ? Number(pageRows[pageRows.length - 1].sequence)
         : null,
     };
+  }
+
+  async findChainBatch(
+    afterSequence: number | null,
+    limit: number,
+  ): Promise<AuditEvent[]> {
+    const rows = await this.prismaService.auditEvent.findMany({
+      where: {
+        sequence: afterSequence === null ? undefined : { gt: afterSequence },
+      },
+      orderBy: {
+        sequence: 'asc',
+      },
+      take: limit,
+    });
+
+    return rows.map(toAuditEvent);
   }
 }

@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Query } from '@nestjs/common';
 import { ListAuditEventsUseCase } from '../../application/list-audit-events.use-case.js';
+import { VerifyAuditChainUseCase } from '../../application/verify-audit-chain.use-case.js';
 import { ListAuditEventsQueryDto } from './list-audit-events-query.dto.js';
 import {
   decodeAuditEventCursor,
@@ -13,13 +14,20 @@ const toDate = (date: string | undefined): Date | undefined =>
   date === undefined ? undefined : new Date(date);
 
 @Controller('audit-events')
+@Roles(Role.ADMIN, Role.CHECKER)
 export class AuditEventsController {
   constructor(
     private readonly listAuditEventsUseCase: ListAuditEventsUseCase,
+    private readonly verifyAuditChainUseCase: VerifyAuditChainUseCase,
   ) {}
 
+  @Get('verification')
+  @HttpCode(HttpStatus.OK)
+  verify() {
+    return this.verifyAuditChainUseCase.execute();
+  }
+
   @Get()
-  @Roles(Role.ADMIN, Role.CHECKER)
   @HttpCode(HttpStatus.OK)
   async list(@Query() query: ListAuditEventsQueryDto) {
     const page = await this.listAuditEventsUseCase.execute({

@@ -53,3 +53,9 @@ export interface AuditChainBreak {
   readonly id: string;
   readonly reason: AuditChainBreakReason;
 }
+
+export interface AuditChainVerification {
+  readonly valid: boolean;
+  readonly checkedEvents: number;
+  readonly firstBrokenEvent: AuditChainBreak | null;
+}
