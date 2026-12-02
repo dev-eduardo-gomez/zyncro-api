@@ -21,6 +21,29 @@ enum InvoiceStatus {
     DISPUTED
 }
 
+enum CollectionRunTrigger {
+    MANUAL
+    SCHEDULED
+}
+
+enum CollectionRunStatus {
+    RUNNING
+    COMPLETED
+    FAILED
+}
+
+enum ReminderRange {
+    T_MINUS_5
+    T_MINUS_2
+    T_0
+    T_PLUS_3
+    T_PLUS_7
+}
+
+enum ReminderChannel {
+    EMAIL
+}
+
 model Customer {
     id String @id @default(uuid()) @db.Uuid
     taxId String @unique @map("tax_id") @db.VarChar(50)
@@ -52,6 +75,7 @@ model Invoice {
     dueDate DateTime @map("due_date") @db.Date
     lineItems InvoiceLineItem[]
     payments Payment[]
+    reminders Reminder[]
     createdAt DateTime @map("created_at") @default(now())
     updatedAt DateTime @map("updated_at") @updatedAt
 
@@ -129,4 +153,44 @@ model AuditEvent {
     @@index([module, action, sequence(sort: Desc)])
     @@index([occurredAt])
     @@map("audit_events")
+}
+
+// One execution of the collection sweep (#8), nightly (SCHEDULED) or on demand (MANUAL).
+model CollectionRun {
+    id String @id @default(uuid()) @db.Uuid
+    trigger CollectionRunTrigger
+    status CollectionRunStatus @default(RUNNING)
+    // TRUE while the run is RUNNING, NULL once it finishes. UNIQUE accepts many NULLs
+    // but a single TRUE, so inserting a second running row fails on its own (R3).
+    runningLock Boolean? @unique @default(true) @map("running_lock")
+    startedAt DateTime @default(now()) @map("started_at")
+    finishedAt DateTime? @map("finished_at")
+    // Filled only when the run is COMPLETED.
+    invoicesChecked Int? @map("invoices_checked")
+    markedOverdue Int? @map("marked_overdue")
+    remindersQueued Int? @map("reminders_queued")
+    reminders Reminder[]
+
+    @@map("collection_runs")
+}
+
+// Evidence of each reminder (R6): invoice, range, channel and dates.
+// The row is written before the email is queued, so it also guards against duplicates.
+model Reminder {
+    id String @id @default(uuid()) @db.Uuid
+    invoiceId String @map("invoice_id") @db.Uuid
+    collectionRunId String @map("collection_run_id") @db.Uuid
+    range ReminderRange
+    channel ReminderChannel
+    queuedAt DateTime @default(now()) @map("queued_at")
+    // Set by the email worker once the message is handed to the mail server.
+    sentAt DateTime? @map("sent_at")
+
+    invoice Invoice @relation(fields: [invoiceId], references: [id])
+    collectionRun CollectionRun @relation(fields: [collectionRunId], references: [id])
+
+    // The same range of the same invoice is notified at most once, however many runs execute (R2).
+    @@unique([invoiceId, range])
+    @@index([collectionRunId])
+    @@map("reminders")
 }
