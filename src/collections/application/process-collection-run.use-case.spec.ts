@@ -115,6 +115,14 @@ class FakeReminderRepository extends ReminderRepository {
     return Promise.resolve(recorded);
   }
 
+  findForDelivery(): never {
+    throw new Error('not used by ProcessCollectionRunUseCase');
+  }
+
+  markSent(): never {
+    throw new Error('not used by ProcessCollectionRunUseCase');
+  }
+
   rangesByInvoice() {
     return this.reminders.map(({ invoiceId, range }) => ({ invoiceId, range }));
   }
