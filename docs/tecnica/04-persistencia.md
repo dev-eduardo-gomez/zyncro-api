@@ -33,6 +33,8 @@ npx prisma migrate status                # migraciones aplicadas vs. archivos
 | `invoices` | `Invoice` | `folio` único con secuencia; `balance`, `total`, `subtotal`, `tax` en `DECIMAL(15,2)`; `due_date DATE` |
 | `invoice_line_items` | `InvoiceLineItem` | `@@unique(invoice_id, position)`; `ON DELETE CASCADE` |
 | `payments` | `Payment` | `amount`, `applied_amount`, `credit_amount`; índice `(invoice_id, created_at)` |
+| `collection_runs` | `CollectionRun` | `running_lock` único (`TRUE` mientras corre, `NULL` al terminar): una sola corrida `RUNNING` a la vez; contadores nulos hasta `COMPLETED`. Ver [08 · Recordatorios](08-recordatorios-de-cobranza.md) |
+| `reminders` | `Reminder` | `@@unique(invoice_id, range)`: un rango por factura; `sent_at` nulo hasta que el correo sale; índice `collection_run_id` |
 | `audit_events` | `AuditEvent` | PK `sequence BIGSERIAL`; `id`, `prev_hash` y `hash` únicos; `details JSONB`; sin relación con `users`. Ver [07 · Bitácora](07-bitacora-de-auditoria.md) |
 
 Todas las claves primarias son UUID (`@default(uuid()) @db.Uuid`), salvo `audit_events`, cuya clave es la posición en la cadena. Las columnas usan snake_case (`@map`) y los modelos usan camelCase.
@@ -82,7 +84,7 @@ COMMIT  (si allocate o append lanzan un error, se hace ROLLBACK y no se escribe 
 
 | Código Prisma | Significado | Traducción |
 |---|---|---|
-| `P2002` | Violación de restricción única | `DuplicateTaxId` → 409 |
+| `P2002` | Violación de restricción única | `DuplicateTaxId` → 409; en `collection_runs`, `CollectionRunInProgress` → 409; en `reminders`, `null` (recordatorio ya registrado) |
 | `P2025` | Registro a actualizar no encontrado | `null` → 404 |
 
 Se atrapa solo el código esperado y se relanza todo lo demás.
