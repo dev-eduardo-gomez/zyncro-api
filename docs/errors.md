@@ -53,6 +53,16 @@ Se intentó registrar un pago (`POST /invoices/{invoiceId}/payments`) sobre una 
 
 **Cómo resolverlo:** registra el pago en otra factura vigente del cliente.
 
+## collection-run-in-progress
+
+| `status` | `title` |
+|---|---|
+| `409` | `Collection run in progress` |
+
+Se pidió una corrida de cobranza (`POST /collection-runs`) mientras otra, manual o nocturna, sigue en curso. No se crea ninguna corrida nueva.
+
+**Cómo resolverlo:** espera a que termine la corrida en curso y vuelve a intentarlo.
+
 ## maker-checker-violation
 
 | `status` | `title` |

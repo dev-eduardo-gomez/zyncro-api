@@ -40,6 +40,13 @@ tags:
       Append-only, hash-chained audit log. Events are written by the audited
       action inside its own transaction; the API only reads them. No route
       edits or deletes an event.
+  - name: Collection runs
+    description: |
+      Due-date reminder sweeps. A run checks every invoice, marks overdue ones
+      as `OVERDUE`, and queues one email reminder per invoice that sits today
+      at T-5, T-2, T-0, T+3, or T+7 days from its due date. The nightly
+      schedule and `POST /collection-runs` start the same run, and only one
+      run can be in progress at a time.
 
 paths:
   /auth/login:
@@ -547,6 +554,96 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /collection-runs:
+    post:
+      tags: [Collection runs]
+      operationId: startCollectionRun
+      summary: Start a collection run now
+      description: |
+        Restricted to CHECKER and ADMIN. Queues the same run the nightly
+        schedule starts and answers right away with its id; the run itself
+        happens in the background, so poll `GET /collection-runs/{collectionRunId}`
+        for its outcome. Running it again never sends the same reminder twice:
+        each invoice gets at most one reminder per range. Invoices that are
+        `PAID`, `CANCELLED`, or `DISPUTED` get no reminders.
+      responses:
+        '202':
+          description: The run was queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionRunAccepted'
+              example:
+                id: 6d1f3a2e-9b4c-4f7a-8e21-5c0b9d3e7a14
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Another run, manual or nightly, is still in progress.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://github.com/dev-eduardo-gomez/zyncro-api/blob/main/docs/errors.md#collection-run-in-progress
+                title: Collection run in progress
+                status: 409
+                detail: Another collection run is still in progress. Try again when it finishes.
+                instance: /collection-runs
+                timestamp: '2026-11-30T18:00:00.000Z'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /collection-runs/{collectionRunId}:
+    parameters:
+      - name: collectionRunId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Collection runs]
+      operationId: getCollectionRun
+      summary: Get a collection run's status and result
+      description: Restricted to CHECKER and ADMIN.
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionRun'
+              examples:
+                running:
+                  value:
+                    id: 6d1f3a2e-9b4c-4f7a-8e21-5c0b9d3e7a14
+                    trigger: MANUAL
+                    status: RUNNING
+                    startedAt: '2026-11-30T18:00:00.000Z'
+                    finishedAt: null
+                    result: null
+                completed:
+                  value:
+                    id: 6d1f3a2e-9b4c-4f7a-8e21-5c0b9d3e7a14
+                    trigger: SCHEDULED
+                    status: COMPLETED
+                    startedAt: '2026-11-30T08:00:00.000Z'
+                    finishedAt: '2026-11-30T08:00:04.512Z'
+                    result:
+                      invoicesChecked: 240
+                      markedOverdue: 6
+                      remindersQueued: 31
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -996,6 +1093,72 @@ components:
                 reason:
                   $ref: '#/components/schemas/AuditChainBreakReason'
           description: '`null` when `valid` is true.'
+
+    CollectionRunTrigger:
+      type: string
+      enum: [MANUAL, SCHEDULED]
+      description: |
+        MANUAL: started with `POST /collection-runs`. SCHEDULED: started by the
+        nightly schedule.
+
+    CollectionRunStatus:
+      type: string
+      enum: [RUNNING, COMPLETED, FAILED]
+      description: |
+        RUNNING: still in progress; no other run can start. COMPLETED: every
+        invoice was checked. FAILED: the run stopped on an unexpected error;
+        reminders already queued are kept and a new run can start.
+
+    CollectionRunAccepted:
+      type: object
+      required: [id]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+
+    CollectionRunResult:
+      type: object
+      required: [invoicesChecked, markedOverdue, remindersQueued]
+      additionalProperties: false
+      properties:
+        invoicesChecked:
+          type: integer
+          minimum: 0
+        markedOverdue:
+          type: integer
+          minimum: 0
+          description: Invoices this run moved to `OVERDUE`.
+        remindersQueued:
+          type: integer
+          minimum: 0
+          description: Email reminders this run queued; delivery happens afterward.
+
+    CollectionRun:
+      type: object
+      required: [id, trigger, status, startedAt, finishedAt, result]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        trigger:
+          $ref: '#/components/schemas/CollectionRunTrigger'
+        status:
+          $ref: '#/components/schemas/CollectionRunStatus'
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, 'null']
+          format: date-time
+          description: '`null` while the run is `RUNNING`.'
+        result:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CollectionRunResult'
+          description: '`null` unless the run is `COMPLETED`.'
 
     ProblemDetails:
       type: object

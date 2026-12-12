@@ -7,6 +7,9 @@ import { ObserveCredentials } from './shared/infrastructure/observability/observ
 import { CustomersModule } from './customers/customers.module.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { QueueModule } from './shared/infrastructure/queue/queue.module.js';
+import { CollectionsModule } from './collections/collections.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -18,6 +21,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CustomersModule,
     InvoicesModule,
     AuditModule,
+    ScheduleModule.forRoot(),
+    QueueModule,
+    CollectionsModule,
   ],
 })
 export class AppModule {
