@@ -115,12 +115,13 @@ Copy-Item .env.example .env
 | `JWT_SECRET` | Sí | — | Firma de los tokens |
 | `JWT_EXPIRES_IN` | Sí | `900` en el ejemplo | Vigencia del token, en segundos |
 | `POSTGRES_PORT` | No | `15432` | Puerto de PostgreSQL en tu máquina |
-| `REDIS_PORT` | No | `6379` | Puerto de Redis en tu máquina |
+| `REDIS_HOST`, `REDIS_PORT` | Sí | `6379` para el puerto | Conexión de la API a Redis; `REDIS_PORT` también publica el puerto de Docker |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Sí | — | Servidor de correo de los recordatorios (Mailpit en local) y remitente |
 | `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT` | No | `1025` / `8025` | Puertos de Mailpit |
 | `PORT` | No | `3000` | Puerto HTTP de la API |
 | `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` | No | — | Telemetría con NestJS Observe; van juntas o ninguna |
 
-> La API valida su configuración al arrancar: si falta `DATABASE_URL`, `JWT_SECRET` o `JWT_EXPIRES_IN`, se detiene con un error que dice cuál.
+> La API valida su configuración al arrancar: si falta `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `REDIS_HOST`, `REDIS_PORT`, `SMTP_HOST`, `SMTP_PORT` o `MAIL_FROM`, se detiene con un error que dice cuál.
 
 ### 3. Levantar la infraestructura
 
@@ -210,7 +211,7 @@ Más detalle en [Testing y calidad](docs/tecnica/05-testing-y-calidad.md).
 | `docker compose down -v` | Borra contenedores **y volúmenes**: ⚠️ se pierden los datos de PostgreSQL |
 | `npx prisma studio` | Explorador visual de la base de datos |
 
-Solo PostgreSQL usa un volumen (`postgres_data`). Redis y Mailpit guardan datos efímeros. Hoy la API usa solo PostgreSQL; Redis y Mailpit quedan listos para el límite de peticiones y los recordatorios.
+Solo PostgreSQL usa un volumen (`postgres_data`). Redis y Mailpit guardan datos efímeros. La API usa Redis para las colas de los recordatorios y Mailpit para recibir sus correos (`http://localhost:8025`).
 
 ---
 
@@ -223,7 +224,7 @@ Solo PostgreSQL usa un volumen (`postgres_data`). Redis y Mailpit guardan datos 
 - [x] Listado de facturas con filtros y paginación por cursor (#5)
 - [ ] Bitácora de auditoría inmutable (#22)
 - [ ] Administración de usuarios (#21)
-- [ ] Recordatorios de vencimiento por correo y marcado de facturas vencidas (#8)
+- [x] Recordatorios de vencimiento por correo y marcado de facturas vencidas (#8)
 - [ ] Conciliación de comprobantes con OCR y revisión humana (#9)
 - [ ] Límite de peticiones con Redis (#7)
 - [ ] Contenedor detrás de Nginx y Cloudflare (#10)

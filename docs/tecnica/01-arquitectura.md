@@ -9,6 +9,8 @@ Zyncro API es una aplicación NestJS 12 con **arquitectura hexagonal** (puertos 
 | Runtime | Node.js, TypeScript 6 (`strict`), ES modules (`"type": "module"`, `nodenext`) |
 | Framework | NestJS 12 (`platform-express`) |
 | Base de datos | PostgreSQL 16 + Prisma ORM 7 (`@prisma/adapter-pg`) |
+| Colas y tareas programadas | BullMQ sobre Redis 7 (`@nestjs/bullmq`), `@nestjs/schedule` |
+| Correo | `nodemailer` por SMTP (Mailpit en local) |
 | Dinero | `decimal.js` |
 | Seguridad | JWT (`@nestjs/jwt`, `passport-jwt`), argon2id |
 | Validación | `class-validator` + `ValidationPipe` global |
@@ -50,9 +52,11 @@ src/
 ├── auth/                   login, JWT, guards globales, roles
 ├── customers/              clientes (T1 de #5)
 ├── invoices/               facturas, pagos y listado (T2-T4 de #5)
+├── audit/                  bitácora de auditoría (#22)
+├── collections/            corridas de cobranza y recordatorios (#8)
 ├── shared/
 │   ├── domain/             BusinessRuleViolation, puerto Clock
-│   └── infrastructure/     Problem Details, PrismaService, reloj, observabilidad
+│   └── infrastructure/     Problem Details, PrismaService, conexión a Redis, reloj, observabilidad
 └── generated/prisma/       cliente de Prisma generado (no versionado)
 ```
 
@@ -66,9 +70,11 @@ Cada módulo de negocio repite la misma forma:
 └── infrastructure/{http,persistence}/
 ```
 
+`collections/infrastructure/` agrega `queue/` (colas y workers), `mail/` (SMTP) y `schedule/` (cron).
+
 ## Composición (módulos de Nest)
 
-`AppModule` importa `PrismaModule` (global), `CoreModule`, `AuthModule`, `CustomersModule` e `InvoicesModule`. Si hay credenciales de observabilidad, agrega también `ObserveModule`.
+`AppModule` importa `PrismaModule` (global), `CoreModule`, `AuthModule`, `CustomersModule`, `InvoicesModule`, `AuditModule`, `ScheduleModule.forRoot()`, `QueueModule` (conexión global a Redis) y `CollectionsModule`. Si hay credenciales de observabilidad, agrega también `ObserveModule`.
 
 Cada módulo conecta sus puertos con su adaptador usando la clase abstracta como token:
 
@@ -86,6 +92,8 @@ providers: [
 | `InvoicesModule` | `ClockModule`, `CustomersModule` | — |
 | `AuthModule` | `ConfigModule.forFeature(jwtConfig)`, `JwtModule` | — (registra los guards globales) |
 | `ClockModule` | — | `Clock` → `SystemClock` |
+| `QueueModule` | `BullModule.forRootAsync` con `redisConfig` | — (conexión de BullMQ para toda la app) |
+| `CollectionsModule` | `ClockModule`, `ConfigModule.forFeature(mailConfig)`, `BullModule.registerQueue` (`collection-runs`, `reminders`) | — |
 
 ## Recorrido de una request
 
@@ -106,10 +114,12 @@ providers: [
 | `JWT_SECRET` | Firma de tokens | Sí: falla al arrancar |
 | `JWT_EXPIRES_IN` | Vigencia del token en segundos (entero positivo) | Sí: falla al arrancar |
 | `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET` | Telemetría de NestJS Observe | No; van juntas o ninguna. Sin ellas, la telemetría queda apagada |
+| `REDIS_HOST`, `REDIS_PORT` | Conexión de BullMQ | Sí: falla al arrancar |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Envío de recordatorios | Sí: falla al arrancar |
 | `PORT` | Puerto HTTP | No; por defecto 3000 |
 
 `main.ts` carga `.env` si existe (`process.loadEnvFile()`). La configuración se lee con `registerAs` + `ConfigType`, no con `ConfigService`. La API no usa prefijo global, CORS ni Swagger: el contrato vive en `contracts/openapi.yaml`.
 
 ## Infraestructura local
 
-`compose.yaml` levanta PostgreSQL 16, Redis 7 y Mailpit, todos publicados solo en `127.0.0.1`. Hoy el código usa **solo PostgreSQL**; Redis y Mailpit están listos para los recordatorios y las colas de fases siguientes. Para ponerlo en marcha, ver el [README](../../README.md).
+`compose.yaml` levanta PostgreSQL 16, Redis 7 y Mailpit, todos publicados solo en `127.0.0.1`. La API usa los tres: PostgreSQL para los datos, Redis para las colas de BullMQ y Mailpit para recibir los correos de los recordatorios (ver [08 · Recordatorios](08-recordatorios-de-cobranza.md)). Para ponerlo en marcha, ver el [README](../../README.md).

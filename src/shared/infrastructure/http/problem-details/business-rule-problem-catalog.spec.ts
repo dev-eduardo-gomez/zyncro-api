@@ -9,6 +9,14 @@ describe('toBusinessRuleProblem', () => {
     );
   });
 
+  it('maps collection-run-in-progress to 409 with the contract title (R3)', () => {
+    expect(toBusinessRuleProblem('collection-run-in-progress')).toEqual({
+      type: 'https://github.com/dev-eduardo-gomez/zyncro-api/blob/main/docs/errors.md#collection-run-in-progress',
+      title: 'Collection run in progress',
+      status: 409,
+    });
+  });
+
   it('uses the catalog status and title for a mapped code', () => {
     const problem = toBusinessRuleProblem('maker-checker-violation');
 

@@ -93,4 +93,14 @@ export class PrismaCollectionRunRepository extends CollectionRunRepository {
       },
     });
   }
+
+  async findById(id: string): Promise<CollectionRun | null> {
+    const collectionRun = await this.prismaService.collectionRun.findUnique({
+      where: { id },
+    });
+
+    if (collectionRun === null) return null;
+
+    return toDomain(collectionRun);
+  }
 }
