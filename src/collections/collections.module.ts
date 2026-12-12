@@ -25,6 +25,8 @@ import { BullMqReminderQueue } from './infrastructure/queue/bullmq-reminder-queu
 import { CollectionRunProcessor } from './infrastructure/queue/collection-run.processor.js';
 import { ReminderProcessor } from './infrastructure/queue/reminder.processor.js';
 import { CollectionRunScheduler } from './infrastructure/schedule/collection-run.scheduler.js';
+import { CollectionRunsController } from './infrastructure/http/collection-runs.controller.js';
+import { GetCollectionRunUseCase } from './application/get-collection-run.use-case.js';
 
 @Module({
   imports: [
@@ -35,8 +37,10 @@ import { CollectionRunScheduler } from './infrastructure/schedule/collection-run
       { name: REMINDERS_QUEUE },
     ),
   ],
+  controllers: [CollectionRunsController],
   providers: [
     StartCollectionRunUseCase,
+    GetCollectionRunUseCase,
     ProcessCollectionRunUseCase,
     DeliverReminderUseCase,
     CollectionRunProcessor,

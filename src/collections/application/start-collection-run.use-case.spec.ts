@@ -47,6 +47,10 @@ class FakeCollectionRunRepository extends CollectionRunRepository {
     this.runs[index] = { ...this.runs[index], status: 'FAILED', finishedAt };
     return Promise.resolve();
   }
+
+  findById(): never {
+    throw new Error('not used by StartCollectionRunUseCase');
+  }
 }
 
 class RecordingCollectionRunQueue extends CollectionRunQueue {

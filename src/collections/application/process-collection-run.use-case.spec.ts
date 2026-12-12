@@ -62,6 +62,10 @@ class FakeCollectionRunRepository extends CollectionRunRepository {
     this.failed.push({ id, finishedAt });
     return Promise.resolve();
   }
+
+  findById(): never {
+    throw new Error('not used by ProcessCollectionRunUseCase');
+  }
 }
 
 class FakeCollectionInvoiceRepository extends CollectionInvoiceRepository {

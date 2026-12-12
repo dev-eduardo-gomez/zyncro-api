@@ -161,4 +161,45 @@ describe('PrismaCollectionRunRepository, solved rung by rung from top to bottom'
       expect(await prisma.collectionRun.count({ where: ownedRuns })).toBe(1);
     });
   });
+
+  describe('rung 7: findById(id) reads the row with collectionRun.findUnique and maps it with the same toDomain', () => {
+    it('returns a RUNNING run without a finish date or result', async () => {
+      const run = await repository.start('MANUAL', STARTED_AT);
+
+      expect(await repository.findById(run.id)).toEqual({
+        id: run.id,
+        trigger: 'MANUAL',
+        status: 'RUNNING',
+        startedAt: STARTED_AT,
+        finishedAt: null,
+        result: null,
+      });
+    });
+
+    it('returns a COMPLETED run with its finish date and result', async () => {
+      const run = await repository.start('SCHEDULED', STARTED_AT);
+      await repository.complete(
+        run.id,
+        { invoicesChecked: 7, markedOverdue: 1, remindersQueued: 2 },
+        FINISHED_AT,
+      );
+
+      expect(await repository.findById(run.id)).toEqual({
+        id: run.id,
+        trigger: 'SCHEDULED',
+        status: 'COMPLETED',
+        startedAt: STARTED_AT,
+        finishedAt: FINISHED_AT,
+        result: { invoicesChecked: 7, markedOverdue: 1, remindersQueued: 2 },
+      });
+    });
+  });
+
+  describe('rung 8: in findById(), return null when the run does not exist', () => {
+    it('returns null for an id that is not in the database', async () => {
+      expect(
+        await repository.findById('00000000-0000-4000-8000-000000000000'),
+      ).toBeNull();
+    });
+  });
 });

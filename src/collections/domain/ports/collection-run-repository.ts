@@ -15,4 +15,5 @@ export abstract class CollectionRunRepository {
     finishedAt: Date,
   ): Promise<void>;
   abstract fail(id: string, finishedAt: Date): Promise<void>;
+  abstract findById(id: string): Promise<CollectionRun | null>;
 }

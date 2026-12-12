@@ -22,6 +22,10 @@ const CATALOG: Readonly<Record<string, CatalogEntry>> = {
     title: 'Invoice is cancelled',
     status: HttpStatus.CONFLICT,
   },
+  'collection-run-in-progress': {
+    title: 'Collection run in progress',
+    status: HttpStatus.CONFLICT,
+  },
 };
 
 const FALLBACK: CatalogEntry = {
