@@ -34,8 +34,7 @@ describe('Protected routes (e2e)', () => {
   let issuer: AccessTokenIssuer;
 
   const tokenFor = (role: Role) =>
-    issuer.issue({ sub: USER_ID, email: 'user@zyncro.test', role })
-      .accessToken;
+    issuer.issue({ sub: USER_ID, email: 'user@zyncro.test', role }).accessToken;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({

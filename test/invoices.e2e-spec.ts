@@ -70,10 +70,9 @@ describe('Invoices (e2e)', () => {
   });
 
   const authed = (method: 'get' | 'post', path: string) =>
-    request(app.getHttpServer())[method](path).set(
-      'Authorization',
-      `Bearer ${token}`,
-    );
+    request(app.getHttpServer())
+      [method](path)
+      .set('Authorization', `Bearer ${token}`);
 
   const createCustomer = async (suffix: string, creditDays: number) => {
     const response = await authed('post', '/customers').send({
