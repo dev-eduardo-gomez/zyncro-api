@@ -54,12 +54,16 @@ describe('PrismaAuditEventRepository.findChainBatch', () => {
       1_000,
     );
 
-    expect(sequences(batch)).toEqual([...sequences(batch)].sort((a, b) => a - b));
+    expect(sequences(batch)).toEqual(
+      [...sequences(batch)].sort((a, b) => a - b),
+    );
     expect(batch.every((event) => event.sequence >= recorded[0].sequence)).toBe(
       true,
     );
     const recordedIds = new Set(recorded.map((event) => event.id));
-    expect(batch.filter((event) => recordedIds.has(event.id))).toEqual(recorded);
+    expect(batch.filter((event) => recordedIds.has(event.id))).toEqual(
+      recorded,
+    );
   });
 
   it('excludes the event at the given sequence', async () => {
@@ -69,10 +73,7 @@ describe('PrismaAuditEventRepository.findChainBatch', () => {
   });
 
   it('returns at most limit events', async () => {
-    const batch = await repository.findChainBatch(
-      recorded[0].sequence - 1,
-      2,
-    );
+    const batch = await repository.findChainBatch(recorded[0].sequence - 1, 2);
 
     expect(batch).toHaveLength(2);
     expect(batch[0]).toEqual(recorded[0]);

@@ -56,10 +56,9 @@ describe('Customers (e2e)', () => {
   });
 
   const authed = (method: 'get' | 'post' | 'patch', path: string) =>
-    request(app.getHttpServer())[method](path).set(
-      'Authorization',
-      `Bearer ${token}`,
-    );
+    request(app.getHttpServer())
+      [method](path)
+      .set('Authorization', `Bearer ${token}`);
 
   it('rejects a request without a token with 401', async () => {
     const response = await request(app.getHttpServer())
@@ -165,7 +164,9 @@ describe('Customers (e2e)', () => {
     assertMatchesContract('get', '/customers', response);
     expect(response.status).toBe(200);
     expect(response.body).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: created.body.id })]),
+      expect.arrayContaining([
+        expect.objectContaining({ id: created.body.id }),
+      ]),
     );
   });
 
@@ -211,10 +212,9 @@ describe('Customers (e2e)', () => {
   });
 
   it('answers 404 when patching an unknown customer id', async () => {
-    const response = await authed(
-      'patch',
-      `/customers/${randomUUID()}`,
-    ).send({ legalName: 'Nobody' });
+    const response = await authed('patch', `/customers/${randomUUID()}`).send({
+      legalName: 'Nobody',
+    });
 
     assertMatchesContract('patch', '/customers/{customerId}', response);
     expect(response.status).toBe(404);
